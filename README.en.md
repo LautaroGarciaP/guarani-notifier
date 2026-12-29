@@ -24,7 +24,7 @@ This is the main path: you do not need a server.
 
 GitHub Actions is free, including a 10-minute cron, on **public** repositories. On a private repo the same cron consumes plan minutes. You can keep it private while developing; make it public for real use.
 
-Secrets (username, password, mail) do **not** go in the code: they are repository secrets. Grade state is not committed either: it lives in the Actions cache.
+Secrets (username, password, mail) do **not** go in the code: they are repository secrets. Grade state is not committed either: it lives only in the Actions cache.
 
 ### 2. Fork and enable Actions
 
@@ -81,8 +81,9 @@ Optional **variables** (not secrets) on the same screen:
 ### 5. Manual test run
 
 1. Go to **Actions → Revisar notas → Run workflow**.
-2. The first successful run stores the baseline and does not send mail.
-3. Check the logs: they must not contain username, password, email address, or grades.
+2. To check mail without touching saved state, enable **send_test_email** and run the workflow. A short test message should arrive at `MAIL_TO`.
+3. Then run the workflow again **without** that option. The first successful run stores the baseline and does not send mail.
+4. Check the logs: they must not contain username, password, email address, or grades.
 
 After that, the workflow runs on the `*/10` cron.
 
@@ -92,6 +93,7 @@ After that, the workflow runs on the `*/10` cron.
 - **After 60 days without repository activity, GitHub disables scheduled workflows** on public repos. If you stop visiting the repo, the notifier stops.
 - **How to turn them back on:** Actions → Revisar notas → **Enable workflow**. A commit, or a change to the workflow `cron` line, also re-enables it.
 - On a **fork**, scheduled workflows start disabled and must be enabled by hand.
+- **The Actions cache is deleted if it is unused for 7 days.** If that happens, the next run stores the baseline again and does not send mail. A backup artifact is not used: in a public repository any logged-in GitHub user can download Actions artifacts, which would expose grades.
 
 ## Docker (your own VM, for example Oracle Always Free)
 
@@ -111,19 +113,26 @@ docker run -d --name guarani-notifier \
   -e SMTP_PORT="587" \
   -e SMTP_USERNAME="you@mail.com" \
   -e SMTP_PASSWORD="app-password" \
-  ghcr.io/OWNER/guarani-notifier:latest
+  ghcr.io/lautarogarciap/guarani-notifier:latest
 ```
 
-Replace `OWNER` with the user or org that publishes the image. The container runs in `loop` mode every 10 minutes and stores state on the `/data` volume.
+The container runs in `loop` mode every 10 minutes and stores state on the `/data` volume.
 
 For a single run:
 
 ```bash
 docker run --rm -v guarani-notifier-data:/data --env-file .env \
-  ghcr.io/OWNER/guarani-notifier:latest once
+  ghcr.io/lautarogarciap/guarani-notifier:latest once
 ```
 
-The image is published to GitHub Container Registry on pushes to `main` and on `v*` tags.
+To send a test email without touching saved state:
+
+```bash
+docker run --rm --env-file .env \
+  ghcr.io/lautarogarciap/guarani-notifier:latest test-mail
+```
+
+The image is published to GitHub Container Registry on pushes to `main` and on `v*` tags. If you fork the repo and publish your own image, GHCR creates the package as **private**: make it public in the package settings so it can be pulled without logging in.
 
 ## Local use
 
@@ -135,6 +144,12 @@ cp .env.example .env
 set -a && source .env && set +a
 mvn -q package
 java -jar target/guarani-notifier.jar once
+```
+
+Test email, without contacting Guaraní or changing saved state:
+
+```bash
+java -jar target/guarani-notifier.jar test-mail
 ```
 
 Loop mode (same as Docker):
@@ -159,7 +174,8 @@ It does not use SIU's institutional REST API: that API is not meant for students
 ## Privacy and security
 
 - Username and password live only in **your** repository secrets, environment variables, or VM. There is no shared backend.
-- State (grades already seen, and backoff) is stored in the Actions cache, a backup artifact, or a Docker volume. **It is not committed.**
+- State (grades already seen, and backoff) is stored only in the Actions cache, or on a Docker volume if you run the image. **It is not committed** and **it is not uploaded as an artifact**: in a public repository any logged-in GitHub user can download Actions artifacts, which would leak grades. The cache is not downloadable that way.
+- If the cache expires (GitHub deletes it after 7 days without use), the next run stores the baseline again and does not notify. There is no public backup of that state.
 - Logs do not print secrets or personal data: only counts and the run outcome.
 - The email does include subject, grade, and result: it is sent only to `MAIL_TO`.
 - Use a Gmail app password or a Resend API key. Do not use your mailbox password.
