@@ -1,0 +1,7 @@
+.git
+.github
+target
+.guarani-notifier
+data
+*.md
+.env
