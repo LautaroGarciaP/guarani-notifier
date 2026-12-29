@@ -1,0 +1,75 @@
+name: Revisar notas
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: guarani-notifier
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Restaurar estado anterior
+        uses: actions/cache/restore@v4
+        with:
+          path: .guarani-notifier
+          key: guarani-state-${{ github.run_id }}
+          restore-keys: |
+            guarani-state-
+
+      - name: Compilar
+        run: mvn -B -DskipTests package
+
+      - name: Consultar Guaraní y notificar
+        env:
+          GUARANI_BASE_URL: ${{ secrets.GUARANI_BASE_URL }}
+          GUARANI_USER: ${{ secrets.GUARANI_USER }}
+          GUARANI_PASSWORD: ${{ secrets.GUARANI_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          MAIL_PROVIDER: ${{ secrets.MAIL_PROVIDER }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_STARTTLS: ${{ secrets.SMTP_STARTTLS }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          STATE_PATH: .guarani-notifier/state.json
+          CHECK_WINDOW_ENABLED: ${{ vars.CHECK_WINDOW_ENABLED }}
+          CHECK_WINDOW_DAYS: ${{ vars.CHECK_WINDOW_DAYS }}
+          CHECK_WINDOW_START: ${{ vars.CHECK_WINDOW_START }}
+          CHECK_WINDOW_END: ${{ vars.CHECK_WINDOW_END }}
+          CHECK_WINDOW_ZONE: ${{ vars.CHECK_WINDOW_ZONE }}
+          INCLUDE_PROVISIONAL: ${{ vars.INCLUDE_PROVISIONAL }}
+        run: java -jar target/guarani-notifier.jar once
+
+      - name: Guardar estado
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .guarani-notifier
+          key: guarani-state-${{ github.run_id }}
+
+      - name: Guardar estado como artefacto de respaldo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: guarani-notifier-state
+          path: .guarani-notifier
+          if-no-files-found: ignore
+          retention-days: 14
