@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+    inputs:
+      send_test_email:
+        description: Mandar un mail de prueba sin consultar Guaraní ni modificar el estado
+        type: boolean
+        default: false
 
 concurrency:
   group: guarani-notifier
@@ -25,6 +30,7 @@ jobs:
           cache: maven
 
       - name: Restaurar estado anterior
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.send_test_email }}
         uses: actions/cache/restore@v4
         with:
           path: .guarani-notifier
@@ -35,7 +41,22 @@ jobs:
       - name: Compilar
         run: mvn -B -DskipTests package
 
+      - name: Enviar mail de prueba
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.send_test_email }}
+        env:
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          MAIL_PROVIDER: ${{ secrets.MAIL_PROVIDER }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_STARTTLS: ${{ secrets.SMTP_STARTTLS }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: java -jar target/guarani-notifier.jar test-mail
+
       - name: Consultar Guaraní y notificar
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.send_test_email }}
         env:
           GUARANI_BASE_URL: ${{ secrets.GUARANI_BASE_URL }}
           GUARANI_USER: ${{ secrets.GUARANI_USER }}
@@ -59,17 +80,8 @@ jobs:
         run: java -jar target/guarani-notifier.jar once
 
       - name: Guardar estado
-        if: always()
+        if: ${{ always() && (github.event_name != 'workflow_dispatch' || !inputs.send_test_email) }}
         uses: actions/cache/save@v4
         with:
           path: .guarani-notifier
           key: guarani-state-${{ github.run_id }}
-
-      - name: Guardar estado como artefacto de respaldo
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: guarani-notifier-state
-          path: .guarani-notifier
-          if-no-files-found: ignore
-          retention-days: 14
