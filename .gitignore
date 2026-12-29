@@ -1,0 +1,13 @@
+target/
+dependency-reduced-pom.xml
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.vscode/
+.guarani-notifier/
+data/
+*.log
+.env
+.DS_Store
