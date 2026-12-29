@@ -1,0 +1,187 @@
+# Guaraní Notifier
+
+Open source notifier for new grades in **SIU Guaraní Autogestión**, the student self-service system used by many Argentine universities. Every 10 minutes it signs in with your username, reads academic history and provisional results, and emails you when a grade is new or has changed.
+
+There is no central service: **each student deploys their own copy**. Nobody stores anyone else's password.
+
+[Versión en español](README.md)
+
+## What it does
+
+1. Signs in to Guaraní 3 with username and password (form `acceso?auth=form`).
+2. Reads academic history and, when available, provisional results (grades on records that are not closed yet).
+3. Compares that snapshot with the previous run.
+4. On the **first run** it stores the baseline and **does not notify**.
+5. Later, if something is new or changed, it sends an email.
+
+Parsing is tolerant and the base URL is configurable, so it can target different Guaraní 3 installations, not only UNICEN.
+
+## Get it running in about 5 minutes (GitHub Actions)
+
+This is the main path: you do not need a server.
+
+### 1. The repository must be public
+
+GitHub Actions is free, including a 10-minute cron, on **public** repositories. On a private repo the same cron consumes plan minutes. You can keep it private while developing; make it public for real use.
+
+Secrets (username, password, mail) do **not** go in the code: they are repository secrets. Grade state is not committed either: it lives in the Actions cache.
+
+### 2. Fork and enable Actions
+
+1. Fork this repository.
+2. On the fork: **Settings → Actions → General → Allow all actions**.
+3. Open **Actions** and enable the workflows. On a fork, GitHub leaves **scheduled** workflows disabled until you turn them on.
+
+### 3. Add the secrets
+
+On the fork: **Settings → Secrets and variables → Actions → New repository secret**.
+
+| Secret | Required | Value |
+| --- | --- | --- |
+| `GUARANI_BASE_URL` | Yes | Your faculty Autogestión URL, no trailing slash. UNICEN examples: `https://guarani.unicen.edu.ar/autogestion/exactas`, `.../arte`, `.../economicas`, `.../humanas`, `.../ingenieria` |
+| `GUARANI_USER` | Yes | Your Guaraní username (usually national ID without dots) |
+| `GUARANI_PASSWORD` | Yes | Your Guaraní password |
+| `MAIL_TO` | Yes | Inbox that should receive alerts |
+| `MAIL_FROM` | Yes | Sender. For Gmail, the same address as `SMTP_USERNAME`. For Resend, a verified sender |
+| `MAIL_PROVIDER` | Yes | `smtp` or `resend` |
+| `SMTP_HOST` | If SMTP | `smtp.gmail.com` |
+| `SMTP_PORT` | If SMTP | `587` |
+| `SMTP_USERNAME` | If SMTP | Your Gmail address |
+| `SMTP_PASSWORD` | If SMTP | Gmail **app password**, not the account password |
+| `SMTP_STARTTLS` | No | `true` (default) |
+| `RESEND_API_KEY` | If Resend | API key from [Resend](https://resend.com) |
+
+Optional **variables** (not secrets) on the same screen:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `CHECK_WINDOW_ENABLED` | `false` | If `true`, only checks inside the time window |
+| `CHECK_WINDOW_DAYS` | `MON,TUE,WED,THU,FRI` | Enabled days |
+| `CHECK_WINDOW_START` | `08:00` | Window start |
+| `CHECK_WINDOW_END` | `22:00` | Window end |
+| `CHECK_WINDOW_ZONE` | `America/Argentina/Buenos_Aires` | Time zone |
+| `INCLUDE_PROVISIONAL` | `true` | Also read provisional results |
+
+### 4. Mail: Gmail or Resend
+
+**Gmail (SMTP)**
+
+1. Enable 2-Step Verification on the Google account.
+2. Open [App passwords](https://myaccount.google.com/apppasswords).
+3. Create a password for “Mail” and store it in `SMTP_PASSWORD`.
+4. Set `MAIL_PROVIDER=smtp`, `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`.
+
+**Resend (HTTP API, free plan)**
+
+1. Create an account at [resend.com](https://resend.com).
+2. Verify a domain or use the test sender Resend provides.
+3. Create an API key and store it in `RESEND_API_KEY`.
+4. Set `MAIL_PROVIDER=resend` and `MAIL_FROM` to the verified sender.
+
+### 5. Manual test run
+
+1. Go to **Actions → Revisar notas → Run workflow**.
+2. The first successful run stores the baseline and does not send mail.
+3. Check the logs: they must not contain username, password, email address, or grades.
+
+After that, the workflow runs on the `*/10` cron.
+
+## GitHub caveats
+
+- **Scheduled crons are delayed.** GitHub does not guarantee the exact minute. A `*/10` job can start several minutes late, especially at the top of the hour.
+- **After 60 days without repository activity, GitHub disables scheduled workflows** on public repos. If you stop visiting the repo, the notifier stops.
+- **How to turn them back on:** Actions → Revisar notas → **Enable workflow**. A commit, or a change to the workflow `cron` line, also re-enables it.
+- On a **fork**, scheduled workflows start disabled and must be enabled by hand.
+
+## Docker (your own VM, for example Oracle Always Free)
+
+If you would rather not use Actions:
+
+```bash
+docker run -d --name guarani-notifier \
+  --restart unless-stopped \
+  -v guarani-notifier-data:/data \
+  -e GUARANI_BASE_URL="https://guarani.unicen.edu.ar/autogestion/exactas" \
+  -e GUARANI_USER="your-username" \
+  -e GUARANI_PASSWORD="your-password" \
+  -e MAIL_TO="you@mail.com" \
+  -e MAIL_FROM="you@mail.com" \
+  -e MAIL_PROVIDER="smtp" \
+  -e SMTP_HOST="smtp.gmail.com" \
+  -e SMTP_PORT="587" \
+  -e SMTP_USERNAME="you@mail.com" \
+  -e SMTP_PASSWORD="app-password" \
+  ghcr.io/OWNER/guarani-notifier:latest
+```
+
+Replace `OWNER` with the user or org that publishes the image. The container runs in `loop` mode every 10 minutes and stores state on the `/data` volume.
+
+For a single run:
+
+```bash
+docker run --rm -v guarani-notifier-data:/data --env-file .env \
+  ghcr.io/OWNER/guarani-notifier:latest once
+```
+
+The image is published to GitHub Container Registry on pushes to `main` and on `v*` tags.
+
+## Local use
+
+Requirements: Java 21 and Maven.
+
+```bash
+cp .env.example .env
+# edit .env
+set -a && source .env && set +a
+mvn -q package
+java -jar target/guarani-notifier.jar once
+```
+
+Loop mode (same as Docker):
+
+```bash
+java -jar target/guarani-notifier.jar loop
+```
+
+## How it talks to Guaraní
+
+Guaraní 3 Autogestión does not return fully assembled HTML: each block (pagelet) travels as JSON inside `kernel.renderer.on_arrival(...)`. Login is a POST of `usuario` and `password` to `acceso?auth=form`. Academic history is read from `historia_academica` (by-subject view, full-history filters).
+
+The client:
+
+- sends an identifiable User-Agent (`GuaraniNotifier/1.0`);
+- issues requests **in series**, never in parallel;
+- on login or network failure, applies **exponential backoff** (10 min, 20, 40, … up to 6 h) and stores that state so the next run does not hammer the faculty server;
+- can be limited to a day/hour window.
+
+It does not use SIU's institutional REST API: that API is not meant for students.
+
+## Privacy and security
+
+- Username and password live only in **your** repository secrets, environment variables, or VM. There is no shared backend.
+- State (grades already seen, and backoff) is stored in the Actions cache, a backup artifact, or a Docker volume. **It is not committed.**
+- Logs do not print secrets or personal data: only counts and the run outcome.
+- The email does include subject, grade, and result: it is sent only to `MAIL_TO`.
+- Use a Gmail app password or a Resend API key. Do not use your mailbox password.
+- If your faculty requires reCAPTCHA or SAML/Google login (no username/password form), this notifier cannot sign in on its own.
+- If your user has more than one profile, set **Alumno** as the default profile in Guaraní.
+- This is not an official SIU or university system. Always confirm the grade in Guaraní.
+
+## Known limitations
+
+- Form login only. SAML, Google, and other SSO flows are out of scope.
+- Some installations rename operations or customize HTML. The parser is tolerant, but a tweak may be needed.
+- Academic history shows **closed** records. Provisional results cover grades loaded before close, if your faculty publishes that report.
+- GitHub may delay or skip scheduled runs.
+
+## Development
+
+```bash
+mvn test
+```
+
+Tests use HTML fixtures: the real UNICEN login page (no personal data) plus academic-history / provisional-result pages built from the Guaraní 3 structure.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
