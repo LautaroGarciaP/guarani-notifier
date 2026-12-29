@@ -24,13 +24,14 @@ This is the main path: you do not need a server.
 
 GitHub Actions is free, including a 10-minute cron, on **public** repositories. On a private repo the same cron consumes plan minutes. You can keep it private while developing; make it public for real use.
 
-Secrets (username, password, mail) do **not** go in the code: they are repository secrets. Grade state is not committed either: it lives only in the Actions cache.
+Secrets (username, password, mail) do **not** go in the code: they are repository secrets. Grade state is not committed either: it lives encrypted in the Actions cache.
 
 ### 2. Fork and enable Actions
 
 1. Fork this repository.
 2. On the fork: **Settings → Actions → General → Allow all actions**.
 3. Open **Actions** and enable the workflows. On a fork, GitHub leaves **scheduled** workflows disabled until you turn them on.
+4. In **Settings → Actions → General**, require workflow approval for outside collaborators (**Require approval for all external contributors**). That way a fork pull request cannot immediately run a workflow that restores the cache.
 
 ### 3. Add the secrets
 
@@ -50,6 +51,7 @@ On the fork: **Settings → Secrets and variables → Actions → New repository
 | `SMTP_PASSWORD` | If SMTP | Gmail **app password**, not the account password |
 | `SMTP_STARTTLS` | No | `true` (default) |
 | `RESEND_API_KEY` | If Resend | API key from [Resend](https://resend.com) |
+| `STATE_ENCRYPTION_KEY` | No | Optional key used to encrypt saved state. If unset, the key is derived from `GUARANI_USER` and `GUARANI_PASSWORD` |
 
 Optional **variables** (not secrets) on the same screen:
 
@@ -94,6 +96,7 @@ After that, the workflow runs on the `*/10` cron.
 - **How to turn them back on:** Actions → Revisar notas → **Enable workflow**. A commit, or a change to the workflow `cron` line, also re-enables it.
 - On a **fork**, scheduled workflows start disabled and must be enabled by hand.
 - **The Actions cache is deleted if it is unused for 7 days.** If that happens, the next run stores the baseline again and does not send mail. A backup artifact is not used: in a public repository any logged-in GitHub user can download Actions artifacts, which would expose grades.
+- **Pull request workflows, including those from forks, can restore caches from the base branch.** Saved state is therefore encrypted: without the repository secrets the file cannot be read. Requiring workflow approval for outside collaborators is still recommended.
 
 ## Docker (your own VM, for example Oracle Always Free)
 
@@ -116,7 +119,7 @@ docker run -d --name guarani-notifier \
   ghcr.io/lautarogarciap/guarani-notifier:latest
 ```
 
-The container runs in `loop` mode every 10 minutes and stores state on the `/data` volume.
+The container runs in `loop` mode every 10 minutes and stores **encrypted** state on the `/data` volume.
 
 For a single run:
 
@@ -174,8 +177,10 @@ It does not use SIU's institutional REST API: that API is not meant for students
 ## Privacy and security
 
 - Username and password live only in **your** repository secrets, environment variables, or VM. There is no shared backend.
-- State (grades already seen, and backoff) is stored only in the Actions cache, or on a Docker volume if you run the image. **It is not committed** and **it is not uploaded as an artifact**: in a public repository any logged-in GitHub user can download Actions artifacts, which would leak grades. The cache is not downloadable that way.
-- If the cache expires (GitHub deletes it after 7 days without use), the next run stores the baseline again and does not notify. There is no public backup of that state.
+- State (grades already seen, and backoff) is stored **encrypted** (AES-256-GCM) only in the Actions cache, or on a Docker volume if you run the image. **It is not committed** and **it is not uploaded as an artifact**: in a public repository any logged-in GitHub user can download Actions artifacts, which would leak grades.
+- The Actions cache **is** readable by pull request workflows, including those from forks: they can restore caches from the base branch. The encrypted file is useless without a secret that those pull requests do not receive. The key is derived from `GUARANI_USER` and `GUARANI_PASSWORD`, or from the optional `STATE_ENCRYPTION_KEY` secret when it is set.
+- If the file cannot be decrypted (legacy plaintext, a changed password, or a different key), it is discarded and the run stores the baseline again **without notifying**. The same happens if the cache expires (GitHub deletes it after 7 days without use).
+- Require workflow approval for outside collaborators: **Settings → Actions → General**.
 - Logs do not print secrets or personal data: only counts and the run outcome.
 - The email does include subject, grade, and result: it is sent only to `MAIL_TO`.
 - Use a Gmail app password or a Resend API key. Do not use your mailbox password.
