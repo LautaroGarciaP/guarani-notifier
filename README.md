@@ -24,13 +24,14 @@ Este es el camino principal: no hace falta un servidor.
 
 GitHub Actions es gratis, con un cron cada 10 minutos, en repositorios **públicos**. En un repo privado el mismo cron consume minutos de tu plan. Mientras desarrollás podés dejarlo privado; para usarlo en serio, hacelo público.
 
-Los secretos (usuario, contraseña, mail) **no** van al código: se cargan como secrets del repo. El estado con tus notas tampoco se commitea: vive en el cache de Actions.
+Los secretos (usuario, contraseña, mail) **no** van al código: se cargan como secrets del repo. El estado con tus notas tampoco se commitea: vive cifrado en el cache de Actions.
 
 ### 2. Fork y Actions
 
 1. Hacé fork de este repositorio.
 2. En el fork: **Settings → Actions → General → Allow all actions**.
 3. En **Actions**, habilitá los workflows. En un fork, GitHub deja **apagados** los workflows programados hasta que los actives.
+4. En **Settings → Actions → General**, activá la aprobación obligatoria de workflows para colaboradores externos (**Require approval for all outside collaborators** / **Require approval for all external contributors**). Así un PR de un fork no corre solo un workflow que intente restaurar el cache.
 
 ### 3. Cargá los secrets
 
@@ -50,6 +51,7 @@ En el fork: **Settings → Secrets and variables → Actions → New repository 
 | `SMTP_PASSWORD` | Si SMTP | Contraseña de aplicación de Gmail, **no** la de la cuenta |
 | `SMTP_STARTTLS` | No | `true` (valor por defecto) |
 | `RESEND_API_KEY` | Si Resend | API key de [Resend](https://resend.com) |
+| `STATE_ENCRYPTION_KEY` | No | Clave propia para cifrar el estado. Si no está, se deriva de `GUARANI_USER` y `GUARANI_PASSWORD` |
 
 Opcional, como **variables** (no secrets) en la misma pantalla:
 
@@ -81,8 +83,9 @@ Opcional, como **variables** (no secrets) en la misma pantalla:
 ### 5. Corrida manual de prueba
 
 1. Andá a **Actions → Revisar notas → Run workflow**.
-2. La primera corrida exitosa guarda la línea base y no manda mail.
-3. Revisá los logs: no tienen que aparecer usuario, contraseña, mail ni notas.
+2. Para comprobar el mail sin tocar el estado, marcá **send_test_email** y ejecutá el workflow. Tiene que llegar un mail corto de prueba a `MAIL_TO`.
+3. Después corré el workflow otra vez **sin** esa opción. La primera corrida exitosa guarda la línea base y no manda mail.
+4. Revisá los logs: no tienen que aparecer usuario, contraseña, mail ni notas.
 
 Después de eso, el workflow corre solo con el cron `*/10`.
 
@@ -92,6 +95,8 @@ Después de eso, el workflow corre solo con el cron `*/10`.
 - **A los 60 días sin actividad, GitHub apaga los workflows programados** en repos públicos. Si dejás de entrar, el notificador se detiene.
 - **Cómo reactivarlos:** Actions → Revisar notas → **Enable workflow**. También podés hacer un commit, o cambiar la línea `cron` del workflow.
 - En un **fork**, los workflows programados empiezan deshabilitados: hay que activarlos a mano.
+- **El cache de Actions se borra si no se usa durante 7 días.** Si eso pasa, la próxima corrida vuelve a guardar la línea base y no manda mail. No se usa un artefacto de respaldo: en un repo público cualquier usuario logueado de GitHub puede descargar los artefactos, y eso expondría las notas.
+- **Los workflows de un pull request, incluso desde un fork, pueden restaurar el cache de la rama base.** Por eso el estado se guarda cifrado: sin los secrets del repo el archivo no se puede leer. Igual conviene exigir aprobación de workflows para colaboradores externos.
 
 ## Docker (VM propia, por ejemplo Oracle Always Free)
 
@@ -111,19 +116,26 @@ docker run -d --name guarani-notifier \
   -e SMTP_PORT="587" \
   -e SMTP_USERNAME="tu@mail.com" \
   -e SMTP_PASSWORD="contraseña-de-aplicacion" \
-  ghcr.io/OWNER/guarani-notifier:latest
+  ghcr.io/lautarogarciap/guarani-notifier:latest
 ```
 
-Reemplazá `OWNER` por el usuario u organización que publique la imagen. El contenedor corre en modo `loop` cada 10 minutos y guarda el estado en el volumen `/data`.
+El contenedor corre en modo `loop` cada 10 minutos y guarda el estado **cifrado** en el volumen `/data`.
 
 Para una sola corrida:
 
 ```bash
 docker run --rm -v guarani-notifier-data:/data --env-file .env \
-  ghcr.io/OWNER/guarani-notifier:latest once
+  ghcr.io/lautarogarciap/guarani-notifier:latest once
 ```
 
-La imagen se publica en GitHub Container Registry cuando hay push a `main` o un tag `v*`.
+Para mandar un mail de prueba sin tocar el estado:
+
+```bash
+docker run --rm --env-file .env \
+  ghcr.io/lautarogarciap/guarani-notifier:latest test-mail
+```
+
+La imagen se publica en GitHub Container Registry cuando hay push a `main` o un tag `v*`. Si hacés fork y publicás tu propia imagen, GHCR la crea como **privada**: hay que pasarla a pública desde la configuración del paquete para poder bajarla sin login.
 
 ## Uso local
 
@@ -135,6 +147,12 @@ cp .env.example .env
 set -a && source .env && set +a
 mvn -q package
 java -jar target/guarani-notifier.jar once
+```
+
+Mail de prueba, sin consultar Guaraní ni modificar el estado:
+
+```bash
+java -jar target/guarani-notifier.jar test-mail
 ```
 
 Modo loop (como en Docker):
@@ -159,7 +177,10 @@ No usa la API REST institucional de SIU: esa API no está pensada para el alumno
 ## Privacidad y seguridad
 
 - El usuario y la contraseña viven solo en secrets de **tu** repo, en variables de entorno o en tu VM. No hay backend compartido.
-- El estado (notas ya vistas y backoff) se guarda en el cache de Actions, en un artefacto de respaldo o en un volumen Docker. **No se commitea.**
+- El estado (notas ya vistas y backoff) se guarda **cifrado** (AES-256-GCM) solo en el cache de Actions, o en un volumen Docker si corrés la imagen. **No se commitea** y **no se sube como artefacto**: en un repositorio público los artefactos de Actions los puede descargar cualquier usuario logueado de GitHub, y eso filtraría las notas.
+- El cache de Actions **sí** es accesible para los workflows de un pull request, también si el PR viene de un fork: pueden restaurar el cache de la rama base. El archivo cifrado no sirve sin un secreto que esos PR no reciben. La clave se deriva de `GUARANI_USER` y `GUARANI_PASSWORD`, o de `STATE_ENCRYPTION_KEY` si cargaste ese secret opcional.
+- Si el archivo no se puede descifrar (formato anterior en texto plano, contraseña cambiada u otra clave), se descarta y la corrida vuelve a guardar la línea base **sin notificar**. Lo mismo pasa si el cache expira (GitHub lo borra a los 7 días sin uso).
+- Activá la aprobación obligatoria de workflows para colaboradores externos: **Settings → Actions → General**.
 - Los logs no imprimen secretos ni datos personales: solo conteos y el resultado de la corrida.
 - El mail sí incluye materia, nota y resultado: llega solo a `MAIL_TO`.
 - Usá una contraseña de aplicación de Gmail o una API key de Resend. No uses la contraseña de tu cuenta de correo.

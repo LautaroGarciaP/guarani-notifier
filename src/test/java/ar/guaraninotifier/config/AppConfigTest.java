@@ -16,6 +16,27 @@ class AppConfigTest {
         assertEquals(MailProvider.SMTP, config.mailProvider());
         assertEquals("smtp.gmail.com", config.smtpHost());
         assertEquals(587, config.smtpPort());
+        assertEquals("", config.stateEncryptionKey());
+    }
+
+    @Test
+    void readsOptionalStateEncryptionKey() {
+        Map<String, String> env = base();
+        env.put("STATE_ENCRYPTION_KEY", "clave-dedicada");
+        AppConfig config = AppConfig.fromMap(env);
+        assertEquals("clave-dedicada", config.stateEncryptionKey());
+    }
+
+    @Test
+    void mailOnlyConfigDoesNotRequireGuaraniCredentials() {
+        Map<String, String> env = new HashMap<>();
+        env.put("MAIL_TO", "alumno@example.com");
+        env.put("SMTP_USERNAME", "alumno@gmail.com");
+        env.put("SMTP_PASSWORD", "app-password");
+
+        AppConfig config = AppConfig.fromMailMap(env);
+        assertEquals("alumno@example.com", config.mailTo());
+        assertEquals(MailProvider.SMTP, config.mailProvider());
     }
 
     @Test
