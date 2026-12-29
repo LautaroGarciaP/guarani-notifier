@@ -19,6 +19,18 @@ class AppConfigTest {
     }
 
     @Test
+    void mailOnlyConfigDoesNotRequireGuaraniCredentials() {
+        Map<String, String> env = new HashMap<>();
+        env.put("MAIL_TO", "alumno@example.com");
+        env.put("SMTP_USERNAME", "alumno@gmail.com");
+        env.put("SMTP_PASSWORD", "app-password");
+
+        AppConfig config = AppConfig.fromMailMap(env);
+        assertEquals("alumno@example.com", config.mailTo());
+        assertEquals(MailProvider.SMTP, config.mailProvider());
+    }
+
+    @Test
     void resendRequiresApiKey() {
         Map<String, String> env = base();
         env.put("MAIL_PROVIDER", "resend");

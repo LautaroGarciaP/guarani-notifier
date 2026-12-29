@@ -63,10 +63,32 @@ public final class AppConfig {
     }
 
     public static AppConfig from(Function<String, String> env) {
+        return from(env, true);
+    }
+
+    /**
+     * Carga solo la configuración de mail. Sirve para {@code test-mail},
+     * que no consulta Guaraní ni toca el estado.
+     */
+    public static AppConfig fromMailEnvironment() {
+        return from(System::getenv, false);
+    }
+
+    public static AppConfig fromMail(Function<String, String> env) {
+        return from(env, false);
+    }
+
+    private static AppConfig from(Function<String, String> env, boolean requireGuarani) {
         Builder builder = new Builder();
-        builder.guaraniBaseUrl = URI.create(required(env, "GUARANI_BASE_URL"));
-        builder.guaraniUser = required(env, "GUARANI_USER");
-        builder.guaraniPassword = required(env, "GUARANI_PASSWORD");
+        if (requireGuarani) {
+            builder.guaraniBaseUrl = URI.create(required(env, "GUARANI_BASE_URL"));
+            builder.guaraniUser = required(env, "GUARANI_USER");
+            builder.guaraniPassword = required(env, "GUARANI_PASSWORD");
+        } else {
+            builder.guaraniBaseUrl = URI.create("https://example.invalid");
+            builder.guaraniUser = "";
+            builder.guaraniPassword = "";
+        }
         builder.mailTo = required(env, "MAIL_TO");
         builder.mailFrom = firstNonBlank(env.apply("MAIL_FROM"), builder.mailTo);
         builder.mailProvider = parseProvider(value(env, "MAIL_PROVIDER", "smtp"));
@@ -90,6 +112,10 @@ public final class AppConfig {
 
     public static AppConfig fromMap(Map<String, String> values) {
         return from(values::get);
+    }
+
+    public static AppConfig fromMailMap(Map<String, String> values) {
+        return fromMail(values::get);
     }
 
     public URI guaraniBaseUrl() {
