@@ -16,6 +16,15 @@ class AppConfigTest {
         assertEquals(MailProvider.SMTP, config.mailProvider());
         assertEquals("smtp.gmail.com", config.smtpHost());
         assertEquals(587, config.smtpPort());
+        assertEquals("", config.stateEncryptionKey());
+    }
+
+    @Test
+    void readsOptionalStateEncryptionKey() {
+        Map<String, String> env = base();
+        env.put("STATE_ENCRYPTION_KEY", "clave-dedicada");
+        AppConfig config = AppConfig.fromMap(env);
+        assertEquals("clave-dedicada", config.stateEncryptionKey());
     }
 
     @Test

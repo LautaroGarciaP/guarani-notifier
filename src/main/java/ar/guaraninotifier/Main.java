@@ -6,6 +6,7 @@ import ar.guaraninotifier.notify.MailSenderFactory;
 import ar.guaraninotifier.notify.TestMailSender;
 import ar.guaraninotifier.run.CheckRunner;
 import ar.guaraninotifier.run.RunOutcome;
+import ar.guaraninotifier.state.StateEncryptor;
 import ar.guaraninotifier.state.StateStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,7 +49,7 @@ public final class Main {
                         config.guaraniUser(),
                         config.guaraniPassword(),
                         config.includeProvisional()),
-                new StateStore(config.statePath()),
+                new StateStore(config.statePath(), StateEncryptor.from(config)),
                 MailSenderFactory.create(config),
                 Clock.systemUTC()
         );

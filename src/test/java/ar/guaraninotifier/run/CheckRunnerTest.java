@@ -7,10 +7,12 @@ import ar.guaraninotifier.model.NotifierState;
 import ar.guaraninotifier.model.RecordSource;
 import ar.guaraninotifier.notify.MailMessage;
 import ar.guaraninotifier.notify.MailSender;
+import ar.guaraninotifier.state.StateEncryptor;
 import ar.guaraninotifier.state.StateStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -38,9 +40,25 @@ class CheckRunnerTest {
         assertEquals(RunOutcome.BASELINE_SAVED, runner.runOnce());
         assertTrue(mail.messages.isEmpty());
 
-        NotifierState state = new StateStore(tempDir.resolve("state.json")).load();
+        NotifierState state = stateStore().load();
         assertTrue(state.isBaselineEstablished());
         assertEquals(1, state.getRecords().size());
+    }
+
+    @Test
+    void plaintextLegacyStateRebuildsBaselineWithoutMail() throws Exception {
+        Path path = tempDir.resolve("state.json");
+        Files.writeString(path, """
+                {"baselineEstablished":true,"records":[{"source":"HISTORIA","subjectName":"Álgebra","subjectCode":"X","kind":"Examen","grade":"7","result":"Aprobado","date":"18/12/2024","detail":"Álgebra"}]}
+                """);
+
+        RecordingMailSender mail = new RecordingMailSender();
+        AcademicRecord current = record("Álgebra", "7");
+        CheckRunner runner = runner(() -> new AcademicSnapshot(List.of(current)), mail, Instant.parse("2026-12-29T15:00:00Z"));
+
+        assertEquals(RunOutcome.BASELINE_SAVED, runner.runOnce());
+        assertTrue(mail.messages.isEmpty());
+        assertTrue(stateStore().load().isBaselineEstablished());
     }
 
     @Test
@@ -82,10 +100,14 @@ class CheckRunnerTest {
         return new CheckRunner(
                 config,
                 source,
-                new StateStore(tempDir.resolve("state.json")),
+                stateStore(),
                 mail,
                 Clock.fixed(now, ZoneOffset.UTC)
         );
+    }
+
+    private StateStore stateStore() {
+        return new StateStore(tempDir.resolve("state.json"), StateEncryptor.fromGuaraniCredentials("user", "pass"));
     }
 
     private Map<String, String> baseEnv() {

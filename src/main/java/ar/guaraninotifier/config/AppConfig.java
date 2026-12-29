@@ -27,6 +27,7 @@ public final class AppConfig {
     private final boolean smtpStartTls;
     private final String resendApiKey;
     private final Path statePath;
+    private final String stateEncryptionKey;
     private final boolean checkWindowEnabled;
     private final Set<DayOfWeek> checkWindowDays;
     private final LocalTime checkWindowStart;
@@ -49,6 +50,7 @@ public final class AppConfig {
         this.smtpStartTls = builder.smtpStartTls;
         this.resendApiKey = builder.resendApiKey;
         this.statePath = builder.statePath;
+        this.stateEncryptionKey = builder.stateEncryptionKey;
         this.checkWindowEnabled = builder.checkWindowEnabled;
         this.checkWindowDays = builder.checkWindowDays;
         this.checkWindowStart = builder.checkWindowStart;
@@ -99,6 +101,7 @@ public final class AppConfig {
         builder.smtpStartTls = Boolean.parseBoolean(value(env, "SMTP_STARTTLS", "true"));
         builder.resendApiKey = value(env, "RESEND_API_KEY", "");
         builder.statePath = Path.of(value(env, "STATE_PATH", ".guarani-notifier/state.json"));
+        builder.stateEncryptionKey = value(env, "STATE_ENCRYPTION_KEY", "");
         builder.checkWindowEnabled = Boolean.parseBoolean(value(env, "CHECK_WINDOW_ENABLED", "false"));
         builder.checkWindowDays = parseDays(value(env, "CHECK_WINDOW_DAYS", "MON,TUE,WED,THU,FRI"));
         builder.checkWindowStart = LocalTime.parse(value(env, "CHECK_WINDOW_START", "08:00"));
@@ -168,6 +171,10 @@ public final class AppConfig {
 
     public Path statePath() {
         return statePath;
+    }
+
+    public String stateEncryptionKey() {
+        return stateEncryptionKey;
     }
 
     public boolean checkWindowEnabled() {
@@ -257,6 +264,7 @@ public final class AppConfig {
         private boolean smtpStartTls;
         private String resendApiKey;
         private Path statePath;
+        private String stateEncryptionKey;
         private boolean checkWindowEnabled;
         private Set<DayOfWeek> checkWindowDays;
         private LocalTime checkWindowStart;

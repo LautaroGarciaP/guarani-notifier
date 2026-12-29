@@ -4,8 +4,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Estado persistido entre corridas. Nunca se commitea: vive en disco local,
- * en un volumen Docker o en el cache de GitHub Actions.
+ * Estado persistido entre corridas. Nunca se commitea: vive cifrado en disco
+ * local, en un volumen Docker o en el cache de GitHub Actions.
  */
 public class NotifierState {
 
