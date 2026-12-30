@@ -6,6 +6,8 @@ No hay un servicio central: **cada alumno despliega su propia copia**. Nadie gua
 
 [English version](README.en.md)
 
+¿Usás un asistente de IA? Mostrale [AGENTS.md](AGENTS.md).
+
 ## Qué hace
 
 1. Entra a Guaraní 3 con usuario y contraseña (formulario `acceso?auth=form`).
