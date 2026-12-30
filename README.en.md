@@ -90,11 +90,11 @@ Optional **variables** (not secrets) on the same screen:
 3. Then run the workflow again **without** that option. The first successful run stores the baseline and does not send mail.
 4. Check the logs: they must not contain username, password, email address, or grades.
 
-After that, the workflow runs on the `*/20` cron.
+After that, the workflow runs on the `7,27,47 * * * *` cron.
 
 ## GitHub caveats
 
-- **Scheduled crons are delayed.** GitHub does not guarantee the exact minute. A `*/20` job can start several minutes late, especially at the top of the hour.
+- **Scheduled crons are delayed.** GitHub does not guarantee the exact minute. Under high load it may delay runs substantially or drop them. The cron `7,27,47 * * * *` avoids the load peak at the start of each hour. Grades are not lost: the next run compares against the last saved state. For a reliable interval, use Docker.
 - **After 60 days without repository activity, GitHub disables scheduled workflows** on public repos. If you stop visiting the repo, the notifier stops.
 - **How to turn them back on:** Actions → Revisar notas → **Enable workflow**. A commit, or a change to the workflow `cron` line, also re-enables it.
 - On a **fork**, scheduled workflows start disabled and must be enabled by hand.

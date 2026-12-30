@@ -90,11 +90,11 @@ Opcional, como **variables** (no secrets) en la misma pantalla:
 3. Después corré el workflow otra vez **sin** esa opción. La primera corrida exitosa guarda la línea base y no manda mail.
 4. Revisá los logs: no tienen que aparecer usuario, contraseña, mail ni notas.
 
-Después de eso, el workflow corre solo con el cron `*/20`.
+Después de eso, el workflow corre solo con el cron `7,27,47 * * * *`.
 
 ## Cosas de GitHub que conviene saber
 
-- **Los crons se atrasan.** GitHub no garantiza el minuto exacto. Un `*/20` puede correr varios minutos más tarde, sobre todo al inicio de cada hora.
+- **Los crons se atrasan.** GitHub no garantiza el minuto exacto. Con mucha carga puede atrasar mucho las corridas o descartarlas. El cron `7,27,47 * * * *` evita el pico del inicio de cada hora. Las notas no se pierden: la próxima corrida compara contra el último estado guardado. Para un intervalo confiable conviene Docker.
 - **A los 60 días sin actividad, GitHub apaga los workflows programados** en repos públicos. Si dejás de entrar, el notificador se detiene.
 - **Cómo reactivarlos:** Actions → Revisar notas → **Enable workflow**. También podés hacer un commit, o cambiar la línea `cron` del workflow.
 - En un **fork**, los workflows programados empiezan deshabilitados: hay que activarlos a mano.
