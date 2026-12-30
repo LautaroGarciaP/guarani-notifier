@@ -13,6 +13,7 @@ No hay un servicio central: **cada alumno despliega su propia copia**. Nadie gua
 3. Compara con el estado de la corrida anterior.
 4. En la **primera corrida** guarda la línea base y **no notifica**.
 5. Si después aparece algo nuevo o cambiado, manda un mail.
+6. Si una nota ya avisada en actuación provisoria pasa a historia académica con la misma nota y resultado, no manda otro mail; si cambió, avisa la actualización. Que desaparezca de provisoria tampoco genera mail.
 
 El parseo es tolerante: la URL base es configurable, así que sirve para distintas facultades e instalaciones de Guaraní 3, no solo UNICEN.
 

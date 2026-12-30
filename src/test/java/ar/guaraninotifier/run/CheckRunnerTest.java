@@ -81,6 +81,113 @@ class CheckRunnerTest {
     }
 
     @Test
+    void provisionalThenHistoryWithSameGradeDoesNotSendSecondMail() {
+        RecordingMailSender mail = new RecordingMailSender();
+        AcademicRecord provisional = provisional("Álgebra", "7");
+        AcademicRecord history = history("Álgebra", "7");
+        AtomicInteger calls = new AtomicInteger();
+        CheckRunner runner = runner(() -> {
+            int call = calls.getAndIncrement();
+            if (call == 0) {
+                return AcademicSnapshot.empty();
+            }
+            if (call == 1) {
+                return new AcademicSnapshot(List.of(provisional));
+            }
+            return new AcademicSnapshot(List.of(history));
+        }, mail, Instant.parse("2026-12-29T15:00:00Z"));
+
+        assertEquals(RunOutcome.BASELINE_SAVED, runner.runOnce());
+        assertEquals(RunOutcome.NOTIFIED, runner.runOnce());
+        assertEquals(1, mail.messages.size());
+        assertEquals(RunOutcome.NO_CHANGES, runner.runOnce());
+        assertEquals(1, mail.messages.size());
+    }
+
+    @Test
+    void rememberedProvisionalSurvivesDisappearanceBeforeHistoryAppears() {
+        RecordingMailSender mail = new RecordingMailSender();
+        AcademicRecord provisional = provisional("Álgebra", "7");
+        AcademicRecord history = history("Álgebra", "7");
+        AtomicInteger calls = new AtomicInteger();
+        CheckRunner runner = runner(() -> {
+            int call = calls.getAndIncrement();
+            if (call == 0) {
+                return AcademicSnapshot.empty();
+            }
+            if (call == 1) {
+                return new AcademicSnapshot(List.of(provisional));
+            }
+            if (call == 2) {
+                return AcademicSnapshot.empty();
+            }
+            return new AcademicSnapshot(List.of(history));
+        }, mail, Instant.parse("2026-12-29T15:00:00Z"));
+
+        assertEquals(RunOutcome.BASELINE_SAVED, runner.runOnce());
+        assertEquals(RunOutcome.NOTIFIED, runner.runOnce());
+        assertEquals(RunOutcome.NO_CHANGES, runner.runOnce());
+        assertEquals(RunOutcome.NO_CHANGES, runner.runOnce());
+        assertEquals(1, mail.messages.size());
+    }
+
+    @Test
+    void legacyStateWithoutSeenProvisionalsDoesNotRenotifyKnownHistory() throws Exception {
+        AcademicRecord history = history("Álgebra", "7");
+        writeLegacyState("""
+                {
+                  "baselineEstablished": true,
+                  "records": [
+                    {
+                      "source": "HISTORIA",
+                      "subjectName": "Álgebra",
+                      "subjectCode": "X",
+                      "kind": "Examen",
+                      "grade": "7",
+                      "result": "Aprobado",
+                      "date": "18/12/2024",
+                      "detail": "Álgebra"
+                    }
+                  ]
+                }
+                """);
+
+        RecordingMailSender mail = new RecordingMailSender();
+        CheckRunner runner = runner(() -> new AcademicSnapshot(List.of(history)), mail, Instant.parse("2026-12-29T15:00:00Z"));
+
+        assertEquals(RunOutcome.NO_CHANGES, runner.runOnce());
+        assertTrue(mail.messages.isEmpty());
+    }
+
+    @Test
+    void legacyProvisionalStateStillSuppressesSameHistoryGrade() throws Exception {
+        writeLegacyState("""
+                {
+                  "baselineEstablished": true,
+                  "records": [
+                    {
+                      "source": "PROVISORIA",
+                      "subjectName": "Álgebra",
+                      "subjectCode": "",
+                      "kind": "exa",
+                      "grade": "7",
+                      "result": "Aprobado",
+                      "date": "10/12/2024",
+                      "detail": "Álgebra"
+                    }
+                  ]
+                }
+                """);
+
+        RecordingMailSender mail = new RecordingMailSender();
+        AcademicRecord history = history("Álgebra", "7");
+        CheckRunner runner = runner(() -> new AcademicSnapshot(List.of(history)), mail, Instant.parse("2026-12-29T15:00:00Z"));
+
+        assertEquals(RunOutcome.NO_CHANGES, runner.runOnce());
+        assertTrue(mail.messages.isEmpty());
+    }
+
+    @Test
     void failedFetchRecordsBackoffAndSkipsNextRun() {
         RecordingMailSender mail = new RecordingMailSender();
         Instant now = Instant.parse("2026-12-29T15:00:00Z");
@@ -110,6 +217,11 @@ class CheckRunnerTest {
         return new StateStore(tempDir.resolve("state.json"), StateEncryptor.fromGuaraniCredentials("user", "pass"));
     }
 
+    private void writeLegacyState(String json) throws Exception {
+        StateEncryptor encryptor = StateEncryptor.fromGuaraniCredentials("user", "pass");
+        Files.write(tempDir.resolve("state.json"), encryptor.encrypt(json.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
     private Map<String, String> baseEnv() {
         Map<String, String> env = new HashMap<>();
         env.put("GUARANI_BASE_URL", "https://example.edu/autogestion");
@@ -125,7 +237,15 @@ class CheckRunnerTest {
     }
 
     private static AcademicRecord record(String subject, String grade) {
+        return history(subject, grade);
+    }
+
+    private static AcademicRecord history(String subject, String grade) {
         return new AcademicRecord(RecordSource.HISTORIA, subject, "X", "Examen", grade, "Aprobado", "18/12/2024", subject);
+    }
+
+    private static AcademicRecord provisional(String subject, String grade) {
+        return new AcademicRecord(RecordSource.PROVISORIA, subject, "", "exa", grade, "Aprobado", "10/12/2024", subject);
     }
 
     private static final class RecordingMailSender implements MailSender {

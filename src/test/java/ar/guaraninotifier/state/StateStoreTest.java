@@ -97,6 +97,37 @@ class StateStoreTest {
     }
 
     @Test
+    void loadsLegacyEncryptedStateWithoutSeenProvisionals() throws Exception {
+        Path path = tempDir.resolve("state.json");
+        StateEncryptor encryptor = StateEncryptor.fromGuaraniCredentials("user", "pass");
+        byte[] plaintext = """
+                {
+                  "baselineEstablished": true,
+                  "consecutiveFailures": 0,
+                  "records": [
+                    {
+                      "source": "PROVISORIA",
+                      "subjectName": "Álgebra",
+                      "subjectCode": "",
+                      "kind": "exa",
+                      "grade": "7",
+                      "result": "Aprobado",
+                      "date": "10/12/2024",
+                      "detail": "detalle"
+                    }
+                  ]
+                }
+                """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        Files.write(path, encryptor.encrypt(plaintext));
+
+        NotifierState loaded = new StateStore(path, encryptor).load();
+        assertTrue(loaded.isBaselineEstablished());
+        assertEquals(1, loaded.getRecords().size());
+        assertEquals("Álgebra", loaded.getRecords().get(0).subjectName());
+        assertTrue(loaded.getSeenProvisionals().isEmpty());
+    }
+
+    @Test
     void dedicatedKeyTakesPriorityOverGuaraniPassword() throws Exception {
         Path path = tempDir.resolve("state.json");
         StateEncryptor dedicated = StateEncryptor.fromSecret("clave-dedicada");

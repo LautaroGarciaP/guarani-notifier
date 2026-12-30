@@ -62,7 +62,7 @@ public final class CheckRunner {
         try {
             AcademicSnapshot current = dataSource.fetch();
             if (!state.isBaselineEstablished()) {
-                state.setRecords(current.records());
+                state.advanceTo(current);
                 state.setBaselineEstablished(true);
                 backoffPolicy.recordSuccess(state, now);
                 stateStore.save(state);
@@ -71,9 +71,9 @@ public final class CheckRunner {
                 return RunOutcome.BASELINE_SAVED;
             }
 
-            ChangeSet changes = SnapshotDiff.compare(state.snapshot(), current);
+            ChangeSet changes = SnapshotDiff.compare(state.snapshot(), current, state.getSeenProvisionals());
             if (changes.isEmpty()) {
-                state.setRecords(current.records());
+                state.advanceTo(current);
                 backoffPolicy.recordSuccess(state, now);
                 stateStore.save(state);
                 LOG.info("Sin novedades. Filas actuales: {}.", current.records().size());
@@ -81,7 +81,7 @@ public final class CheckRunner {
             }
 
             mailSender.send(mailComposer.compose(config.mailFrom(), config.mailTo(), changes));
-            state.setRecords(current.records());
+            state.advanceTo(current);
             backoffPolicy.recordSuccess(state, now);
             stateStore.save(state);
             LOG.info("Se notificaron {} novedades.", changes.size());
