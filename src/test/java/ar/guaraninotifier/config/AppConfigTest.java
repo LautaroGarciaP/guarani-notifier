@@ -17,6 +17,7 @@ class AppConfigTest {
         assertEquals("smtp.gmail.com", config.smtpHost());
         assertEquals(587, config.smtpPort());
         assertEquals("", config.stateEncryptionKey());
+        assertEquals(20, config.loopIntervalMinutes());
     }
 
     @Test
