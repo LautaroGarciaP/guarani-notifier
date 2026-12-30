@@ -6,6 +6,8 @@ There is no central service: **each student deploys their own copy**. Nobody sto
 
 [Versión en español](README.md)
 
+Using an AI assistant? Point it at [AGENTS.md](AGENTS.md).
+
 ## What it does
 
 1. Signs in to Guaraní 3 with username and password (form `acceso?auth=form`).
