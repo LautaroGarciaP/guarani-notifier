@@ -108,7 +108,7 @@ public final class AppConfig {
         builder.checkWindowEnd = LocalTime.parse(value(env, "CHECK_WINDOW_END", "22:00"));
         builder.checkWindowZone = ZoneId.of(value(env, "CHECK_WINDOW_ZONE", "America/Argentina/Buenos_Aires"));
         builder.includeProvisional = Boolean.parseBoolean(value(env, "INCLUDE_PROVISIONAL", "true"));
-        builder.loopIntervalMinutes = Integer.parseInt(value(env, "LOOP_INTERVAL_MINUTES", "10"));
+        builder.loopIntervalMinutes = Integer.parseInt(value(env, "LOOP_INTERVAL_MINUTES", "20"));
         builder.validate();
         return new AppConfig(builder);
     }

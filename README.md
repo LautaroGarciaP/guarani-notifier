@@ -1,6 +1,6 @@
 # Guaraní Notifier
 
-Notificador open source de notas nuevas en **SIU Guaraní Autogestión**, el sistema que usan muchas universidades argentinas. Cada 10 minutos inicia sesión con tu usuario, lee la historia académica y la actuación provisoria, y si aparece una nota nueva o cambia una existente te manda un mail.
+Notificador open source de notas nuevas en **SIU Guaraní Autogestión**, el sistema que usan muchas universidades argentinas. Cada 20 minutos inicia sesión con tu usuario, lee la historia académica y la actuación provisoria, y si aparece una nota nueva o cambia una existente te manda un mail.
 
 No hay un servicio central: **cada alumno despliega su propia copia**. Nadie guarda la contraseña de otra persona.
 
@@ -23,7 +23,7 @@ Este es el camino principal: no hace falta un servidor.
 
 ### 1. El repo tiene que ser público
 
-GitHub Actions es gratis, con un cron cada 10 minutos, en repositorios **públicos**. En un repo privado el mismo cron consume minutos de tu plan. Mientras desarrollás podés dejarlo privado; para usarlo en serio, hacelo público.
+GitHub Actions es gratis, con un cron cada 20 minutos, en repositorios **públicos**. En un repo privado el mismo cron consume minutos de tu plan. Mientras desarrollás podés dejarlo privado; para usarlo en serio, hacelo público.
 
 Los secretos (usuario, contraseña, mail) **no** van al código: se cargan como secrets del repo. El estado con tus notas tampoco se commitea: vive cifrado en el cache de Actions.
 
@@ -88,16 +88,26 @@ Opcional, como **variables** (no secrets) en la misma pantalla:
 3. Después corré el workflow otra vez **sin** esa opción. La primera corrida exitosa guarda la línea base y no manda mail.
 4. Revisá los logs: no tienen que aparecer usuario, contraseña, mail ni notas.
 
-Después de eso, el workflow corre solo con el cron `*/10`.
+Después de eso, el workflow corre solo con el cron `*/20`.
 
 ## Cosas de GitHub que conviene saber
 
-- **Los crons se atrasan.** GitHub no garantiza el minuto exacto. Un `*/10` puede correr varios minutos más tarde, sobre todo al inicio de cada hora.
+- **Los crons se atrasan.** GitHub no garantiza el minuto exacto. Un `*/20` puede correr varios minutos más tarde, sobre todo al inicio de cada hora.
 - **A los 60 días sin actividad, GitHub apaga los workflows programados** en repos públicos. Si dejás de entrar, el notificador se detiene.
 - **Cómo reactivarlos:** Actions → Revisar notas → **Enable workflow**. También podés hacer un commit, o cambiar la línea `cron` del workflow.
 - En un **fork**, los workflows programados empiezan deshabilitados: hay que activarlos a mano.
 - **El cache de Actions se borra si no se usa durante 7 días.** Si eso pasa, la próxima corrida vuelve a guardar la línea base y no manda mail. No se usa un artefacto de respaldo: en un repo público cualquier usuario logueado de GitHub puede descargar los artefactos, y eso expondría las notas.
 - **Los workflows de un pull request, incluso desde un fork, pueden restaurar el cache de la rama base.** Por eso el estado se guarda cifrado: sin los secrets del repo el archivo no se puede leer. Igual conviene exigir aprobación de workflows para colaboradores externos.
+
+## Sobre los términos de GitHub Actions
+
+Los [términos de GitHub para runners hospedados](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#actions) piden no usarlos para actividades ajenas a producir, testear, desplegar o publicar el proyecto de software del repositorio. Correr este notificador por cron puede caer en esa zona gris.
+
+El job es liviano: un login y un par de páginas cada 20 minutos. Cada persona decide si lo usa así y asume ese riesgo. Si GitHub considera que el uso no encaja en esos términos, puede deshabilitar Actions en el repositorio o, en casos graves, tomar medidas sobre la cuenta.
+
+La alternativa recomendada es correrlo con Docker en modo loop en una máquina propia, una Raspberry Pi o una VM gratuita. Ver [Docker](#docker-vm-propia-por-ejemplo-oracle-always-free).
+
+El notificador entra solo a tu propia cuenta de Guaraní, con tus credenciales. Respetá las normas de tu universidad y no bajes el intervalo de consulta de forma agresiva.
 
 ## Docker (VM propia, por ejemplo Oracle Always Free)
 
@@ -120,7 +130,7 @@ docker run -d --name guarani-notifier \
   ghcr.io/lautarogarciap/guarani-notifier:latest
 ```
 
-El contenedor corre en modo `loop` cada 10 minutos y guarda el estado **cifrado** en el volumen `/data`.
+El contenedor corre en modo `loop` cada 20 minutos y guarda el estado **cifrado** en el volumen `/data`.
 
 Para una sola corrida:
 

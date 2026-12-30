@@ -1,6 +1,6 @@
 # Guaraní Notifier
 
-Open source notifier for new grades in **SIU Guaraní Autogestión**, the student self-service system used by many Argentine universities. Every 10 minutes it signs in with your username, reads academic history and provisional results, and emails you when a grade is new or has changed.
+Open source notifier for new grades in **SIU Guaraní Autogestión**, the student self-service system used by many Argentine universities. Every 20 minutes it signs in with your username, reads academic history and provisional results, and emails you when a grade is new or has changed.
 
 There is no central service: **each student deploys their own copy**. Nobody stores anyone else's password.
 
@@ -23,7 +23,7 @@ This is the main path: you do not need a server.
 
 ### 1. The repository must be public
 
-GitHub Actions is free, including a 10-minute cron, on **public** repositories. On a private repo the same cron consumes plan minutes. You can keep it private while developing; make it public for real use.
+GitHub Actions is free, including a 20-minute cron, on **public** repositories. On a private repo the same cron consumes plan minutes. You can keep it private while developing; make it public for real use.
 
 Secrets (username, password, mail) do **not** go in the code: they are repository secrets. Grade state is not committed either: it lives encrypted in the Actions cache.
 
@@ -88,16 +88,26 @@ Optional **variables** (not secrets) on the same screen:
 3. Then run the workflow again **without** that option. The first successful run stores the baseline and does not send mail.
 4. Check the logs: they must not contain username, password, email address, or grades.
 
-After that, the workflow runs on the `*/10` cron.
+After that, the workflow runs on the `*/20` cron.
 
 ## GitHub caveats
 
-- **Scheduled crons are delayed.** GitHub does not guarantee the exact minute. A `*/10` job can start several minutes late, especially at the top of the hour.
+- **Scheduled crons are delayed.** GitHub does not guarantee the exact minute. A `*/20` job can start several minutes late, especially at the top of the hour.
 - **After 60 days without repository activity, GitHub disables scheduled workflows** on public repos. If you stop visiting the repo, the notifier stops.
 - **How to turn them back on:** Actions → Revisar notas → **Enable workflow**. A commit, or a change to the workflow `cron` line, also re-enables it.
 - On a **fork**, scheduled workflows start disabled and must be enabled by hand.
 - **The Actions cache is deleted if it is unused for 7 days.** If that happens, the next run stores the baseline again and does not send mail. A backup artifact is not used: in a public repository any logged-in GitHub user can download Actions artifacts, which would expose grades.
 - **Pull request workflows, including those from forks, can restore caches from the base branch.** Saved state is therefore encrypted: without the repository secrets the file cannot be read. Requiring workflow approval for outside collaborators is still recommended.
+
+## About GitHub Actions terms
+
+[GitHub's terms for hosted runners](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#actions) ask that they not be used for activity unrelated to producing, testing, deploying, or publishing the software project in the repository. Running this notifier on a cron may fall into that gray area.
+
+The job is light: one login and a couple of pages every 20 minutes. Each person decides whether to use it that way and accepts that risk. If GitHub finds the use outside those terms, it may disable Actions on the repository or, in serious cases, take action on the account.
+
+The recommended alternative is to run it with Docker in loop mode on your own machine, a Raspberry Pi, or a free VM. See [Docker](#docker-your-own-vm-for-example-oracle-always-free).
+
+The notifier signs in only to your own Guaraní account, with your credentials. Follow your university's rules and do not lower the check interval aggressively.
 
 ## Docker (your own VM, for example Oracle Always Free)
 
@@ -120,7 +130,7 @@ docker run -d --name guarani-notifier \
   ghcr.io/lautarogarciap/guarani-notifier:latest
 ```
 
-The container runs in `loop` mode every 10 minutes and stores **encrypted** state on the `/data` volume.
+The container runs in `loop` mode every 20 minutes and stores **encrypted** state on the `/data` volume.
 
 For a single run:
 
