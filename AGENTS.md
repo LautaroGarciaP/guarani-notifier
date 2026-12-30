@@ -168,7 +168,7 @@ Gmail: 2-step verification on, then an app password for Mail. Resend: verified s
 4. First successful check log: `Sesión iniciada en Guaraní.`, `Historia académica leída: N filas`, and `Primera corrida: se guardó la línea base con N registro(s), sin enviar mail.`
 5. Logs must not contain username, password, email address, or grades.
 
-After that, the workflow runs on cron `*/20 * * * *`. GitHub may delay scheduled runs.
+After that, the workflow runs on cron `7,27,47 * * * *`. GitHub may delay scheduled runs.
 
 ### Troubleshooting
 
@@ -177,7 +177,7 @@ After that, the workflow runs on cron `*/20 * * * *`. GitHub may delay scheduled
 | Login failed, or later runs skip | Wrong credentials, login form not accepted, or backoff after a failure | Check `GUARANI_USER` / `GUARANI_PASSWORD` / `GUARANI_BASE_URL`. Failed runs log `La corrida falló...`. Later runs may log `Hay un backoff activo por fallos anteriores; se omite esta corrida.` Wait until the next attempt time. Form login only. |
 | Unexpected page format | Faculty HTML or operation names differ, or the base URL is wrong | Confirm the URL is the Autogestión prefix. History failure: `La página de historia académica no tiene el formato esperado.` Provisional read can fail without aborting history: `No se pudo leer la actuación provisoria; se continúa solo con la historia académica.` |
 | Test mail or grade mail does not arrive | Gmail account password instead of app password, 2FA not enabled, Resend key/sender wrong, message in spam | Use a Gmail app password. Check spam. Confirm `MAIL_PROVIDER`, `MAIL_TO`, and the SMTP or Resend secrets. `test-mail` failure log: `No se pudo enviar el mail de prueba.` |
-| Cron does not run, or runs late | GitHub delays scheduled workflows; public repos disable schedules after 60 days without activity; fork schedules start disabled | This is known GitHub behavior. Re-enable **Revisar notas**. A commit or a `cron` edit also re-enables it. |
+| Cron does not run, or runs late | GitHub delays scheduled workflows, and under high load may delay them substantially or drop them; public repos disable schedules after 60 days without activity; fork schedules start disabled | This is known GitHub behavior. Re-enable **Revisar notas**. A commit or a `cron` edit also re-enables it. Grades are not lost: the next run compares against the last saved state. For a reliable interval, use Docker. |
 | Baseline saved again, no mail | Actions cache unused for 7 days, or state could not be decrypted | Expected: the next run stores a new baseline and does not notify. Decrypt failure log: `No se pudo descifrar el estado guardado (formato anterior o clave distinta); se descarta y se restablece la línea base.` |
 | After changing the Guaraní password, baseline is rebuilt | Default encryption key is derived from `GUARANI_USER` and `GUARANI_PASSWORD` | Expected without `STATE_ENCRYPTION_KEY`. Set that optional secret if password changes should keep the previous state. |
 
@@ -187,6 +187,6 @@ Read the README section [Sobre los términos de GitHub Actions](README.md#sobre-
 
 ### What an agent must not do
 
-- Do not lower the check interval aggressively. Actions cron is `*/20`. Loop mode rejects `LOOP_INTERVAL_MINUTES` below 5; the default is 20.
+- Do not lower the check interval aggressively. Actions cron is `7,27,47 * * * *`. Loop mode rejects `LOOP_INTERVAL_MINUTES` below 5; the default is 20.
 - Do not configure the notifier for someone else's Guaraní account.
 - Do not store, paste, or forward credentials.
