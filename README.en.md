@@ -13,6 +13,7 @@ There is no central service: **each student deploys their own copy**. Nobody sto
 3. Compares that snapshot with the previous run.
 4. On the **first run** it stores the baseline and **does not notify**.
 5. Later, if something is new or changed, it sends an email.
+6. If a grade already reported from provisional results later appears in academic history with the same grade and result, it does not send another email; if the grade or result changed, it reports an update. A row disappearing from provisional results does not trigger mail.
 
 Parsing is tolerant and the base URL is configurable, so it can target different Guaraní 3 installations, not only UNICEN.
 
