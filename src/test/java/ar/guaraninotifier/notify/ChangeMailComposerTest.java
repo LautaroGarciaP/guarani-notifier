@@ -25,4 +25,21 @@ class ChangeMailComposerTest {
         assertTrue(message.body().contains("Álgebra"));
         assertTrue(message.body().contains("nota 8"));
     }
+
+    @Test
+    void updateShowsPreviousProvisionalGrade() {
+        AcademicRecord previous = new AcademicRecord(
+                RecordSource.PROVISORIA, "Álgebra", "", "exa", "7", "Aprobado", "10/12/2024", "detalle");
+        AcademicRecord current = new AcademicRecord(
+                RecordSource.HISTORIA, "Álgebra", "ALG", "Examen", "8", "Aprobado", "18/12/2024", "detalle");
+        MailMessage message = new ChangeMailComposer().compose(
+                "from@example.com",
+                "to@example.com",
+                new ChangeSet(List.of(RecordChange.updated(previous, current))));
+
+        assertTrue(message.body().contains("Actualizada:"));
+        assertTrue(message.body().contains("nota 8"));
+        assertTrue(message.body().contains("Antes:"));
+        assertTrue(message.body().contains("nota 7"));
+    }
 }

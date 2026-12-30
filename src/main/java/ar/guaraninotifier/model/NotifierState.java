@@ -1,7 +1,10 @@
 package ar.guaraninotifier.model;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Estado persistido entre corridas. Nunca se commitea: vive cifrado en disco
@@ -15,6 +18,7 @@ public class NotifierState {
     private Instant nextAttemptAt;
     private int consecutiveFailures;
     private List<AcademicRecord> records = List.of();
+    private List<AcademicRecord> seenProvisionals = List.of();
 
     public boolean isBaselineEstablished() {
         return baselineEstablished;
@@ -64,7 +68,39 @@ public class NotifierState {
         this.records = records == null ? List.of() : List.copyOf(records);
     }
 
+    public List<AcademicRecord> getSeenProvisionals() {
+        return seenProvisionals;
+    }
+
+    public void setSeenProvisionals(List<AcademicRecord> seenProvisionals) {
+        this.seenProvisionals = seenProvisionals == null ? List.of() : List.copyOf(seenProvisionals);
+    }
+
     public AcademicSnapshot snapshot() {
         return new AcademicSnapshot(records);
+    }
+
+    /**
+     * Pasa al snapshot actual y recuerda las filas provisorias, incluso si
+     * después desaparecen de esa página. Un estado viejo sin este campo
+     * arranca vacío y se completa con las provisorias que sigan en {@code records}.
+     */
+    public void advanceTo(AcademicSnapshot current) {
+        rememberProvisionals(records);
+        rememberProvisionals(current.records());
+        setRecords(current.records());
+    }
+
+    private void rememberProvisionals(List<AcademicRecord> source) {
+        Map<String, AcademicRecord> remembered = new LinkedHashMap<>();
+        for (AcademicRecord record : seenProvisionals) {
+            remembered.put(record.identity(), record);
+        }
+        for (AcademicRecord record : source) {
+            if (record.source() == RecordSource.PROVISORIA) {
+                remembered.put(record.identity(), record);
+            }
+        }
+        seenProvisionals = List.copyOf(new ArrayList<>(remembered.values()));
     }
 }
